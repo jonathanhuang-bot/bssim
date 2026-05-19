@@ -1,0 +1,7 @@
+# Build artifacts
+build/
+
+# Conan-generated user preset (contains machine-specific paths)
+CMakeUserPresets.json
+
+
