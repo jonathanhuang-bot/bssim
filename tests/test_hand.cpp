@@ -36,12 +36,12 @@ TEST_CASE("next advances rank and wraps king to ace", "[rank]") {
 }
 
 TEST_CASE("to_string returns expected strings", "[rank]") {
-    CHECK(to_string(rank::ace)   == "A");
-    CHECK(to_string(rank::two)   == "2");
-    CHECK(to_string(rank::ten)   == "10");
-    CHECK(to_string(rank::jack)  == "J");
-    CHECK(to_string(rank::queen) == "Q");
-    CHECK(to_string(rank::king)  == "K");
+    CHECK(std::string{to_string(rank::ace)}   == "A");
+    CHECK(std::string{to_string(rank::two)}   == "2");
+    CHECK(std::string{to_string(rank::ten)}   == "10");
+    CHECK(std::string{to_string(rank::jack)}  == "J");
+    CHECK(std::string{to_string(rank::queen)} == "Q");
+    CHECK(std::string{to_string(rank::king)}  == "K");
 }
 
 // ---------------------------------------------------------------------------

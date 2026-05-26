@@ -7,8 +7,8 @@
 //
 //   * The strategy interface can have separate, well-typed entry points for
 //     "choose your play" and "challenge or pass."
-//   * A full game history is a `std::vector<move>` over `std::variant<...>`
-//     — the design pattern emphasized in the C++ course (variant + visitor).
+//   * `move` is a `std::variant<...>` that supports std::visit dispatch
+//     — see apply(game_state&, move const&) in engine.hpp.
 //   * Empty types (challenge_move, pass_move) are zero-cost and let visitors
 //     dispatch on type without runtime checks.
 //

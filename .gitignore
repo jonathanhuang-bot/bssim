@@ -1,7 +1,10 @@
 # Build artifacts
 build/
+build-linux/
 
 # Conan-generated user preset (contains machine-specific paths)
 CMakeUserPresets.json
 
-
+# Scratch data files
+test.json
+*old serial*.json

@@ -26,11 +26,13 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <execution>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <random>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace bs;
@@ -53,61 +55,42 @@ make_cs(B b, C c, std::string name) {
         std::move(b), std::move(c), std::move(name));
 }
 
+// Derive a profile from a pair of factory callables. Each factory is called
+// once to obtain the name/abbr strings, then captured for repeated use.
+template <typename BF, typename CF>
+static profile make_profile_entry(BF bf, CF cf) {
+    auto name = std::string{bf().name()} + "+" + std::string{cf().name()};
+    auto abbr = std::string{bf().abbr()} + "." + std::string{cf().abbr()};
+    return {name, abbr, [bf, cf, name]() mutable { return make_cs(bf(), cf(), name); }};
+}
+
+// Build the 10×4 cross-product of bluffer and caller factories using
+// std::tuple + std::apply + fold expressions. Adding a new strategy only
+// requires inserting one entry in the appropriate tuple below.
 static std::vector<profile> build_profiles() {
-    // 10 bluffers × 4 callers = 40 profiles.
-    // Callers: believer, once_in_a_while, two_face, salty_one.
-    return {
-        // --- Saint ---
-        {"saint+believer",                       "Sa.Be", [] { return make_cs(saint(),              believer(),        "saint+believer"); }},
-        {"saint+once_in_a_while",                "Sa.Ow", [] { return make_cs(saint(),              once_in_a_while(), "saint+once_in_a_while"); }},
-        {"saint+two_face",                       "Sa.Tf", [] { return make_cs(saint(),              two_face(),        "saint+two_face"); }},
-        {"saint+salty_one",                      "Sa.S1", [] { return make_cs(saint(),              salty_one(),       "saint+salty_one"); }},
-        // --- Dabbler ---
-        {"dabbler+believer",                     "Da.Be", [] { return make_cs(dabbler(),            believer(),        "dabbler+believer"); }},
-        {"dabbler+once_in_a_while",              "Da.Ow", [] { return make_cs(dabbler(),            once_in_a_while(), "dabbler+once_in_a_while"); }},
-        {"dabbler+two_face",                     "Da.Tf", [] { return make_cs(dabbler(),            two_face(),        "dabbler+two_face"); }},
-        {"dabbler+salty_one",                    "Da.S1", [] { return make_cs(dabbler(),            salty_one(),       "dabbler+salty_one"); }},
-        // --- Coin Flipper ---
-        {"coin_flipper+believer",                "Co.Be", [] { return make_cs(coin_flipper(),       believer(),        "coin_flipper+believer"); }},
-        {"coin_flipper+once_in_a_while",         "Co.Ow", [] { return make_cs(coin_flipper(),       once_in_a_while(), "coin_flipper+once_in_a_while"); }},
-        {"coin_flipper+two_face",                "Co.Tf", [] { return make_cs(coin_flipper(),       two_face(),        "coin_flipper+two_face"); }},
-        {"coin_flipper+salty_one",               "Co.S1", [] { return make_cs(coin_flipper(),       salty_one(),       "coin_flipper+salty_one"); }},
-        // --- Mr. Pathological ---
-        {"mr_pathological+believer",             "Mr.Be", [] { return make_cs(mr_pathological(),   believer(),        "mr_pathological+believer"); }},
-        {"mr_pathological+once_in_a_while",      "Mr.Ow", [] { return make_cs(mr_pathological(),   once_in_a_while(), "mr_pathological+once_in_a_while"); }},
-        {"mr_pathological+two_face",             "Mr.Tf", [] { return make_cs(mr_pathological(),   two_face(),        "mr_pathological+two_face"); }},
-        {"mr_pathological+salty_one",            "Mr.S1", [] { return make_cs(mr_pathological(),   salty_one(),       "mr_pathological+salty_one"); }},
-        // --- Pusher ---
-        {"pusher+believer",                      "Pu.Be", [] { return make_cs(pusher(),             believer(),        "pusher+believer"); }},
-        {"pusher+once_in_a_while",               "Pu.Ow", [] { return make_cs(pusher(),             once_in_a_while(), "pusher+once_in_a_while"); }},
-        {"pusher+two_face",                      "Pu.Tf", [] { return make_cs(pusher(),             two_face(),        "pusher+two_face"); }},
-        {"pusher+salty_one",                     "Pu.S1", [] { return make_cs(pusher(),             salty_one(),       "pusher+salty_one"); }},
-        // --- Game Theorist ---
-        {"game_theorist+believer",               "GT.Be", [] { return make_cs(game_theorist(),      believer(),        "game_theorist+believer"); }},
-        {"game_theorist+once_in_a_while",        "GT.Ow", [] { return make_cs(game_theorist(),      once_in_a_while(), "game_theorist+once_in_a_while"); }},
-        {"game_theorist+two_face",               "GT.Tf", [] { return make_cs(game_theorist(),      two_face(),        "game_theorist+two_face"); }},
-        {"game_theorist+salty_one",              "GT.S1", [] { return make_cs(game_theorist(),      salty_one(),       "game_theorist+salty_one"); }},
-        // --- Closer ---
-        {"closer+believer",                      "Cl.Be", [] { return make_cs(closer(),             believer(),        "closer+believer"); }},
-        {"closer+once_in_a_while",               "Cl.Ow", [] { return make_cs(closer(),             once_in_a_while(), "closer+once_in_a_while"); }},
-        {"closer+two_face",                      "Cl.Tf", [] { return make_cs(closer(),             two_face(),        "closer+two_face"); }},
-        {"closer+salty_one",                     "Cl.S1", [] { return make_cs(closer(),             salty_one(),       "closer+salty_one"); }},
-        // --- Comeback Kid ---
-        {"comeback_kid+believer",                "CK.Be", [] { return make_cs(comeback_kid(),       believer(),        "comeback_kid+believer"); }},
-        {"comeback_kid+once_in_a_while",         "CK.Ow", [] { return make_cs(comeback_kid(),       once_in_a_while(), "comeback_kid+once_in_a_while"); }},
-        {"comeback_kid+two_face",                "CK.Tf", [] { return make_cs(comeback_kid(),       two_face(),        "comeback_kid+two_face"); }},
-        {"comeback_kid+salty_one",               "CK.S1", [] { return make_cs(comeback_kid(),       salty_one(),       "comeback_kid+salty_one"); }},
-        // --- Comeback Closer ---
-        {"comeback_closer+believer",             "CC.Be", [] { return make_cs(comeback_closer(),    believer(),        "comeback_closer+believer"); }},
-        {"comeback_closer+once_in_a_while",      "CC.Ow", [] { return make_cs(comeback_closer(),    once_in_a_while(), "comeback_closer+once_in_a_while"); }},
-        {"comeback_closer+two_face",             "CC.Tf", [] { return make_cs(comeback_closer(),    two_face(),        "comeback_closer+two_face"); }},
-        {"comeback_closer+salty_one",            "CC.S1", [] { return make_cs(comeback_closer(),    salty_one(),       "comeback_closer+salty_one"); }},
-        // --- Pathological Closer ---
-        {"pathological_closer+believer",         "PC.Be", [] { return make_cs(pathological_closer(), believer(),        "pathological_closer+believer"); }},
-        {"pathological_closer+once_in_a_while",  "PC.Ow", [] { return make_cs(pathological_closer(), once_in_a_while(), "pathological_closer+once_in_a_while"); }},
-        {"pathological_closer+two_face",         "PC.Tf", [] { return make_cs(pathological_closer(), two_face(),        "pathological_closer+two_face"); }},
-        {"pathological_closer+salty_one",        "PC.S1", [] { return make_cs(pathological_closer(), salty_one(),       "pathological_closer+salty_one"); }},
+    constexpr auto bluffers = std::tuple{
+        +saint, +dabbler, +coin_flipper, +mr_pathological,
+        +pusher, +game_theorist, +comeback_kid,
+        +closer, +comeback_closer, +pathological_closer
     };
+    constexpr auto callers = std::tuple{
+        +believer, +once_in_a_while, +two_face, +salty_one
+    };
+
+    std::vector<profile> result;
+    result.reserve(std::tuple_size_v<decltype(bluffers)> *
+                   std::tuple_size_v<decltype(callers)>);
+
+    // Outer fold: one iteration per bluffer type.
+    // Inner fold: one iteration per caller type, expanding the Cartesian product.
+    auto add_row = [&]<typename BF>(BF bf) {
+        std::apply([&](auto... cf) {
+            (result.push_back(make_profile_entry(bf, cf)), ...);
+        }, callers);
+    };
+    std::apply([&](auto... bf) { (add_row(bf), ...); }, bluffers);
+
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -158,7 +141,6 @@ int main(int argc, char* argv[]) {
     std::string out_path = (argc > 2) ? argv[2]              : "payoffs.json";
     std::uint64_t seed   = (argc > 3) ? std::stoull(argv[3]) : std::random_device{}();
 
-    std::mt19937_64 rng{seed};
     auto profiles = build_profiles();
     int const K = static_cast<int>(profiles.size());
 
@@ -175,40 +157,66 @@ int main(int argc, char* argv[]) {
     fmt::print("  Total games: {}\n", static_cast<long long>(total_entries) * n_games);
     fmt::print("  Seed: {}\n\n", seed);
 
-    // sym[i][j] = win rate of profile i when all 3 opponents use profile j
-    std::vector<std::vector<double>> sym(K, std::vector<double>(K, 0.0));
+    // -------------------------------------------------------------------------
+    // Build flat work list
+    // -------------------------------------------------------------------------
+    struct work_item { int i, j, k, l, idx; };
+    struct work_result { int i, j, k, l; double win_rate; };
 
-    // overall[i] accumulates win rates for computing the per-strategy average
+    std::vector<work_item> work;
+    work.reserve(total_entries);
+    {
+        int idx = 0;
+        for (int i = 0; i < K; ++i)
+            for (int j = 0; j < K; ++j)
+                for (int k = j; k < K; ++k)
+                    for (int l = k; l < K; ++l)
+                        work.push_back({i, j, k, l, idx++});
+    }
+
+    std::vector<work_result> results(work.size());
+
+    // -------------------------------------------------------------------------
+    // Parallel simulation — each entry gets its own RNG derived from master seed
+    // -------------------------------------------------------------------------
+    fmt::print("  Running {} entries in parallel...\n", total_entries);
+    std::fflush(stdout);
+
+    std::for_each(std::execution::par_unseq, work.begin(), work.end(),
+        [&](work_item const& w) {
+            // Derive a unique, reproducible seed per entry.
+            std::uint64_t entry_seed = seed
+                ^ (static_cast<std::uint64_t>(w.idx) * 6364136223846793005ULL
+                   + 1442695040888963407ULL);
+            std::mt19937_64 local_rng{entry_seed};
+
+            double wr = estimate_win_rate(
+                profiles[w.i], {w.j, w.k, w.l}, profiles, n_games, local_rng);
+            results[w.idx] = {w.i, w.j, w.k, w.l, wr};
+        });
+
+    // -------------------------------------------------------------------------
+    // Sequential post-processing
+    // -------------------------------------------------------------------------
+    std::vector<std::vector<double>> sym(K, std::vector<double>(K, 0.0));
     std::vector<double> sum_wr(K, 0.0);
     std::vector<int>    n_entries(K, 0);
-
-    // JSON output accumulator
     json j_entries = json::array();
 
-    int done = 0;
-    for (int i = 0; i < K; ++i) {
-        fmt::print("  focal {:2}/{}: {:<35} ", i + 1, K, profiles[i].name);
-        std::fflush(stdout);
-        for (int j = 0; j < K; ++j) {
-            for (int k = j; k < K; ++k) {
-                for (int l = k; l < K; ++l) {
-                    double wr = estimate_win_rate(profiles[i], {j, k, l}, profiles, n_games, rng);
-
-                    if (j == k && k == l) sym[i][j] = wr;
-                    sum_wr[i]   += wr;
-                    n_entries[i] += 1;
-                    ++done;
-
-                    j_entries.push_back({
-                        {"focal",    i},
-                        {"opps",     {j, k, l}},
-                        {"win_rate", wr}
-                    });
-                }
-            }
-        }
-        fmt::print("avg={:.3f}\n", sum_wr[i] / n_entries[i]);
+    for (auto const& r : results) {
+        if (r.j == r.k && r.k == r.l) sym[r.i][r.j] = r.win_rate;
+        sum_wr[r.i]    += r.win_rate;
+        n_entries[r.i] += 1;
+        j_entries.push_back({
+            {"focal",    r.i},
+            {"opps",     {r.j, r.k, r.l}},
+            {"win_rate", r.win_rate}
+        });
     }
+
+    fmt::print("\n=== Per-strategy average win rates ===\n");
+    for (int i = 0; i < K; ++i)
+        fmt::print("  {:<35} avg={:.3f}\n", profiles[i].name, sum_wr[i] / n_entries[i]);
 
     // -------------------------------------------------------------------------
     // Symmetric matchup table  A[i][j,j,j]

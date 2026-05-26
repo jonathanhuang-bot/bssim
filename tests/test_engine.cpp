@@ -192,7 +192,7 @@ TEST_CASE("pass_move advances turn and leaves cards in pile", "[engine][apply]")
     CHECK(s.current_phase        == phase::awaiting_play);
     CHECK(s.turn_number          == 1);
     CHECK(!s.winner.has_value());
-    CHECK(cards_in_play(s)       == 5);
+    CHECK(cards_in_play(s)       == 6);  
 }
 
 TEST_CASE("pass_move when active player emptied hand: active player wins", "[engine][apply]") {

@@ -69,11 +69,16 @@ namespace bs {
 
 class parametric_caller {
 public:
-    explicit parametric_caller(double call_prob)
-        : call_prob_{call_prob} {
+    explicit parametric_caller(double call_prob,
+                               std::string_view name = "",
+                               std::string_view abbr = "")
+        : call_prob_{call_prob}, name_{name}, abbr_{abbr} {
         if (call_prob < 0.0 || call_prob > 1.0)
             throw std::invalid_argument{"call_prob must be in [0, 1]"};
     }
+
+    [[nodiscard]] std::string_view name() const noexcept { return name_; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return abbr_; }
 
     [[nodiscard]] bool should_challenge(player_view const&, std::mt19937_64& rng) {
         return dist_(rng) < call_prob_;
@@ -83,6 +88,8 @@ public:
 
 private:
     double                                 call_prob_;
+    std::string                            name_;
+    std::string                            abbr_;
     std::uniform_real_distribution<double> dist_{0.0, 1.0};
 };
 
@@ -125,10 +132,10 @@ template <Caller Inner>
     return last_card_caller<Inner>{std::move(inner)};
 }
 
-// Named aliases for the original Livesey callers.
-[[nodiscard]] inline parametric_caller believer        () { return parametric_caller{0.00}; }
-[[nodiscard]] inline parametric_caller once_in_a_while () { return parametric_caller{0.10}; }
-[[nodiscard]] inline parametric_caller two_face        () { return parametric_caller{0.50}; }
+
+[[nodiscard]] inline parametric_caller believer        () { return parametric_caller{0.00, "believer",        "Be"}; }
+[[nodiscard]] inline parametric_caller once_in_a_while () { return parametric_caller{0.10, "once_in_a_while", "Ow"}; }
+[[nodiscard]] inline parametric_caller two_face        () { return parametric_caller{0.50, "two_face",        "Tf"}; }
 
 // ---------------------------------------------------------------------------
 // Extended callers
@@ -139,6 +146,9 @@ template <Caller Inner>
 class salty_caller {
 public:
     explicit salty_caller(double call_prob = 0.35) : call_prob_{call_prob} {}
+
+    [[nodiscard]] std::string_view name() const noexcept { return "salty_one"; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return "S1"; }
 
     [[nodiscard]] bool should_challenge(player_view const& v, std::mt19937_64& rng) {
         if (!active_player_is_leader(v)) return false;
@@ -219,8 +229,6 @@ static_assert(Caller<nervous_norbert_caller>);
 // Collector: challenges when the number of played "declared" cards plus the
 // number of declared cards already in Collector's hand reaches cards_per_rank.
 // If honest, Collector absorbs the pile and completes four-of-a-kind.
-// The article notes: "even if the called-out player is telling the truth,
-// the collector gets four-of-a-kind."
 class collector_caller {
 public:
     [[nodiscard]] bool should_challenge(player_view const& v, std::mt19937_64& /*rng*/) {

@@ -25,8 +25,6 @@
 //     Plays honestly to clear the entire hand when can_finish_honestly() is
 //     true, i.e. when every future declared rank this player will face has
 //     enough cards in hand to play without lying. Otherwise delegates to Inner.
-//     Livesey's "Closer" wraps game_theorist; Comeback Closer wraps
-//     comeback_kid; Pathological Closer wraps mr_pathological.
 //
 // can_finish_honestly() helper:
 //     Simulates the next num_ranks of this player's turns. Returns true iff the
@@ -104,11 +102,16 @@ voluntary_lie_move(hand const& h, rank declared) {
 
 class parametric_bluffer {
 public:
-    explicit parametric_bluffer(double lie_prob)
-        : lie_prob_{lie_prob} {
+    explicit parametric_bluffer(double lie_prob,
+                                std::string_view name = "",
+                                std::string_view abbr = "")
+        : lie_prob_{lie_prob}, name_{name}, abbr_{abbr} {
         if (lie_prob < 0.0 || lie_prob > 1.0)
             throw std::invalid_argument{"lie_prob must be in [0, 1]"};
     }
+
+    [[nodiscard]] std::string_view name() const noexcept { return name_; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return abbr_; }
 
     [[nodiscard]] play_move choose_play(player_view const& v, std::mt19937_64& rng) {
         auto const declared        = v.declared_rank;
@@ -138,22 +141,24 @@ public:
 
 private:
     double                                 lie_prob_;
+    std::string                            name_;
+    std::string                            abbr_;
     std::uniform_real_distribution<double> dist_{0.0, 1.0};
 };
 
 static_assert(Bluffer<parametric_bluffer>);
 
-[[nodiscard]] inline parametric_bluffer saint           () { return parametric_bluffer{0.00}; }
-[[nodiscard]] inline parametric_bluffer dabbler         () { return parametric_bluffer{0.10}; }
-[[nodiscard]] inline parametric_bluffer coin_flipper    () { return parametric_bluffer{0.50}; }
-[[nodiscard]] inline parametric_bluffer mr_pathological () { return parametric_bluffer{1.00}; }
+[[nodiscard]] inline parametric_bluffer saint           () { return parametric_bluffer{0.00, "saint",           "Sa"}; }
+[[nodiscard]] inline parametric_bluffer dabbler         () { return parametric_bluffer{0.10, "dabbler",         "Da"}; }
+[[nodiscard]] inline parametric_bluffer coin_flipper    () { return parametric_bluffer{0.50, "coin_flipper",    "Co"}; }
+[[nodiscard]] inline parametric_bluffer mr_pathological () { return parametric_bluffer{1.00, "mr_pathological", "Mr"}; }
 
 // ---------------------------------------------------------------------------
 // Win-condition helper (lookahead over future honest turns)
 // ---------------------------------------------------------------------------
 
 // Returns true iff the player can empty their entire hand by playing honestly
-// over their next num_ranks active turns — i.e. they hold the right cards for
+// over their next num_ranks active turns i.e. they hold the right cards for
 // each declared rank they will face before their hand empties.
 // If they would be forced to lie on any upcoming turn, returns false.
 [[nodiscard]] inline bool can_finish_honestly(player_view const& v) noexcept {
@@ -181,6 +186,9 @@ static_assert(Bluffer<parametric_bluffer>);
 // falls back to the worst-card tactic.
 class pusher_bluffer {
 public:
+    [[nodiscard]] std::string_view name() const noexcept { return "pusher"; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return "Pu"; }
+
     [[nodiscard]] play_move choose_play(player_view const& v, std::mt19937_64& /*rng*/) {
         auto const declared = v.declared_rank;
 
@@ -228,6 +236,9 @@ class game_theorist_bluffer {
 public:
     explicit game_theorist_bluffer(double pile_cap = 8.0) : pile_cap_{pile_cap} {}
 
+    [[nodiscard]] std::string_view name() const noexcept { return "game_theorist"; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return "GT"; }
+
     [[nodiscard]] play_move choose_play(player_view const& v, std::mt19937_64& rng) {
         auto const declared      = v.declared_rank;
         auto const held_declared = v.my_hand[declared];
@@ -268,6 +279,9 @@ static_assert(Bluffer<game_theorist_bluffer>);
 // best-positioned opponent), never lies voluntarily when winning.
 class comeback_kid_bluffer {
 public:
+    [[nodiscard]] std::string_view name() const noexcept { return "comeback_kid"; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return "CK"; }
+
     [[nodiscard]] play_move choose_play(player_view const& v, std::mt19937_64& rng) {
         auto const declared      = v.declared_rank;
         auto const held_declared = v.my_hand[declared];
@@ -311,7 +325,13 @@ static_assert(Bluffer<comeback_kid_bluffer>);
 template <Bluffer Inner>
 class closer_bluffer {
 public:
-    explicit closer_bluffer(Inner inner) : inner_{std::move(inner)} {}
+    explicit closer_bluffer(Inner inner,
+                            std::string_view name = "",
+                            std::string_view abbr = "")
+        : inner_{std::move(inner)}, name_{name}, abbr_{abbr} {}
+
+    [[nodiscard]] std::string_view name() const noexcept { return name_; }
+    [[nodiscard]] std::string_view abbr() const noexcept { return abbr_; }
 
     [[nodiscard]] play_move choose_play(player_view const& v, std::mt19937_64& rng) {
         if (can_finish_honestly(v)) {
@@ -336,11 +356,13 @@ public:
     }
 
 private:
-    Inner inner_;
+    Inner       inner_;
+    std::string name_;
+    std::string abbr_;
 };
 
 template <Bluffer Inner>
-closer_bluffer(Inner) -> closer_bluffer<Inner>;
+closer_bluffer(Inner, std::string_view, std::string_view) -> closer_bluffer<Inner>;
 
 static_assert(Bluffer<closer_bluffer<game_theorist_bluffer>>);
 
@@ -351,8 +373,8 @@ static_assert(Bluffer<closer_bluffer<game_theorist_bluffer>>);
 [[nodiscard]] inline pusher_bluffer        pusher()              { return pusher_bluffer{}; }
 [[nodiscard]] inline game_theorist_bluffer game_theorist()       { return game_theorist_bluffer{}; }
 [[nodiscard]] inline comeback_kid_bluffer  comeback_kid()        { return comeback_kid_bluffer{}; }
-[[nodiscard]] inline auto                  closer()              { return closer_bluffer{game_theorist()}; }
-[[nodiscard]] inline auto                  comeback_closer()     { return closer_bluffer{comeback_kid()}; }
-[[nodiscard]] inline auto                  pathological_closer() { return closer_bluffer{mr_pathological()}; }
+[[nodiscard]] inline auto                  closer()              { return closer_bluffer{game_theorist(),    "closer",              "Cl"}; }
+[[nodiscard]] inline auto                  comeback_closer()     { return closer_bluffer{comeback_kid(),     "comeback_closer",     "CC"}; }
+[[nodiscard]] inline auto                  pathological_closer() { return closer_bluffer{mr_pathological(), "pathological_closer", "PC"}; }
 
 } // namespace bs

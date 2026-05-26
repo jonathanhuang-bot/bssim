@@ -26,9 +26,9 @@
 //   their last play either goes unchallenged (pass) or is honest when
 //   challenged. A caught bluff hands the pile back, so the hand refills.
 //
-// 2-player assumption:
-//   challenger_2p() is used throughout. For n>2, the engine would need a
-//   richer challenge-window interface; that is left to a future extension.
+// Two run_game overloads are provided: a templated 2-player version and a
+// runtime-polymorphic n-player version (see below). The 2-player version uses
+// challenger_2p(); the n-player version polls non-active players in turn order.
 // -----------------------------------------------------------------------------
 
 #include "game_state.hpp"

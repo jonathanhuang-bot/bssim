@@ -3,8 +3,8 @@
 // hand.hpp
 // -----------------------------------------------------------------------------
 // Multiset-of-ranks value type, used for hands, the face-down pile, and the
-// cards committed on a single play. All three are the same shape — a count
-// per rank — so we use one underlying type and alias for vocabulary.
+// cards committed on a single play. All three are the same shape, a count
+// per rank, so we use one underlying type and alias for vocabulary.
 //
 // Per-rank counts fit in a uint8_t (max 4 in a 52-card deck), and the total
 // fits in a uint8_t (max 52), so the whole type is 13 bytes and trivially
@@ -18,8 +18,10 @@
 #include <array>
 #include <compare>
 #include <cstdint>
+#include <format>
 #include <numeric>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace bs {
@@ -133,3 +135,21 @@ deal_hands(std::size_t num_players, std::mt19937_64& rng) {
 }
 
 } // namespace bs
+
+// Formats a rank_counts as space-separated "N×R" groups (e.g. "3×A 1×K").
+// Inherits parse() from std::formatter<std::string> so width/alignment specs
+// (e.g. {:<12}) are handled automatically.
+template <>
+struct std::formatter<bs::rank_counts> : std::formatter<std::string> {
+    auto format(bs::rank_counts const& rc, std::format_context& ctx) const {
+        std::string s;
+        for (std::uint8_t i = 0; i < bs::num_ranks; ++i) {
+            auto const r = static_cast<bs::rank>(i);
+            if (rc[r] == 0) continue;
+            if (!s.empty()) s += ' ';
+            s += std::format("{}×{}", static_cast<unsigned>(rc[r]), r);
+        }
+        if (s.empty()) s = "(empty)";
+        return std::formatter<std::string>::format(s, ctx);
+    }
+};

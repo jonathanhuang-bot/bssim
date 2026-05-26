@@ -7,33 +7,27 @@ project(bs_simulator
 # ----------------------------------------------------------------------------
 # Language settings
 # ----------------------------------------------------------------------------
-# CMake doesn't know cxx_std_26 for MSVC yet. Tell CMake "23" (the highest it
-# recognises) and pass /std:c++latest so the compiler actually enables C++26
-# features. GCC/Clang understand cxx_std_26 directly.
+set(CMAKE_CXX_STANDARD 23)
 if(MSVC)
-    set(CMAKE_CXX_STANDARD 23)
     add_compile_options(/std:c++latest)
-else()
-    set(CMAKE_CXX_STANDARD 26)
 endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Treat the project's own warnings as errors; keep dependency warnings quiet.
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+if(MSVC)
+    add_compile_options(/W4 /WX)
 endif()
 
 # ----------------------------------------------------------------------------
-# Dependencies (resolved by Conan; see conanfile.py)
+# Dependencies (resolved by Conan; see conanfile.txt)
 # ----------------------------------------------------------------------------
 find_package(fmt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(Catch2 3 REQUIRED)
 
 # ----------------------------------------------------------------------------
-# Core library: header-only for now
+# Core library:
 # ----------------------------------------------------------------------------
 add_library(bs INTERFACE)
 target_include_directories(bs INTERFACE
@@ -41,9 +35,6 @@ target_include_directories(bs INTERFACE
 target_link_libraries(bs INTERFACE
     fmt::fmt
     nlohmann_json::nlohmann_json)
-if(NOT MSVC)
-    target_compile_features(bs INTERFACE cxx_std_26)
-endif()
 
 # ----------------------------------------------------------------------------
 # Executables (one main() per app)

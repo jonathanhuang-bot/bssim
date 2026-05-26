@@ -1,7 +1,7 @@
 // apps/play_one.cpp
 // Run one game and print a human-readable transcript.
 //
-// Usage: bs_play_one [seed]   (seed defaults to 42)
+// Usage: bs_play_one [seed]   (seed defaults to random)
 
 #include "bluffers.hpp"
 #include "callers.hpp"
@@ -9,40 +9,13 @@
 #include "game_state.hpp"
 #include "strategy.hpp"
 
-#include <fmt/core.h>
-
 #include <cstdint>
+#include <print>
 #include <random>
 #include <string>
 #include <vector>
 
 using namespace bs;
-
-// ---------------------------------------------------------------------------
-// Formatting helpers
-// ---------------------------------------------------------------------------
-
-static std::string format_hand(hand const& h) {
-    std::string out;
-    for (std::uint8_t i = 0; i < num_ranks; ++i) {
-        auto r = static_cast<rank>(i);
-        if (h[r] == 0) continue;
-        if (!out.empty()) out += ' ';
-        out += fmt::format("{}×{}", h[r], to_string(r));
-    }
-    return out.empty() ? "(empty)" : out;
-}
-
-static std::string format_played(rank_counts const& cards) {
-    std::string out;
-    for (std::uint8_t i = 0; i < num_ranks; ++i) {
-        auto r = static_cast<rank>(i);
-        if (cards[r] == 0) continue;
-        if (!out.empty()) out += ' ';
-        out += fmt::format("{}×{}", cards[r], to_string(r));
-    }
-    return out;
-}
 
 // ---------------------------------------------------------------------------
 // Game transcript runner (n-player)
@@ -56,29 +29,30 @@ void play_and_print(std::vector<strategy_base*> const& players,
     game_state state = make_initial_state(n, rng);
     for (auto* p : players) p->reset();
 
-    fmt::print("\n=== BS Simulator ({} players) ===\n", n);
+    std::print("\n=== BS Simulator ({} players) ===\n", n);
     for (std::size_t i = 0; i < n; ++i)
-        fmt::print("  P{}: {}\n", i, players[i]->name());
-    fmt::print("  Seed: {}", seed);
+        std::print("  P{}: {}\n", i, players[i]->name());
+    std::print("  Seed: {}", seed);
     for (std::size_t i = 0; i < n; ++i)
-        fmt::print("  |  P{}: {} cards", i, state.hands[i].total());
-    fmt::print("\n\n");
+        std::print("  |  P{}: {} cards", i, state.hands[i].total());
+    std::print("\n\n");
 
-    fmt::print("{:>5}  {:>3}  {:<45}  {}\n", "Turn", "Decl", "Play", "Challenge");
-    fmt::print("{}\n", std::string(90, '-'));
+    std::print("{:>5}  {:>3}  {:<45}  {}\n", "Turn", "Decl", "Play", "Challenge");
+    std::print("{}\n", std::string(90, '-'));
 
     while (!state.is_terminal() && state.turn_number < turn_limit) {
         // --- Play phase ---
-        auto const ap   = state.active_player();
-        auto const decl = state.declared_rank();
-        auto const m    = players[ap]->choose_play(make_play_view(state), rng);
+        auto const ap    = state.active_player();
+        auto const decl  = state.declared_rank();
+        auto const turn  = state.turn_number;
+        auto const m     = players[ap]->choose_play(make_play_view(state), rng);
 
         bool const honest  = (m.cards[decl] == m.cards.total());
         auto const n_cards = m.cards.total();
         bool const last    = (state.hands[ap].total() == n_cards);
 
-        std::string play_desc = fmt::format("P{} plays {:>2} [{:<12}] {:<8}{}",
-            ap, n_cards, format_played(m.cards),
+        std::string play_desc = std::format("P{} plays {:>2} [{:<12}] {:<8}{}",
+            ap, n_cards, m.cards,
             honest ? "honest" : "BLUFF",
             last   ? " [LAST]" : "");
 
@@ -90,39 +64,36 @@ void play_and_print(std::vector<strategy_base*> const& players,
         bool resolved = false;
 
         for (std::size_t off = 1; off < n && !resolved; ++off) {
-            auto const ch  = (ap + off) % n;
+            auto const ch   = (ap + off) % n;
             bool const call = players[ch]->should_challenge(make_challenge_view(state, ch), rng);
 
             if (!challenge_desc.empty()) challenge_desc += ", ";
-            challenge_desc += fmt::format("P{} {}", ch, call ? "CALLS" : "passes");
+            challenge_desc += std::format("P{} {}", ch, call ? "CALLS" : "passes");
 
             if (call) {
                 apply(state, challenge_move{ch});
                 for (auto* p : players) p->observe_resolution(ap, honest);
                 challenge_desc += honest
-                    ? fmt::format(" → honest  (P{} eats {} cards)", ch, pile_sz)
-                    : fmt::format(" → BLUFF!  (P{} eats {} cards)", ap, pile_sz);
+                    ? std::format(" -> honest  (P{} eats {} cards)", ch, pile_sz)
+                    : std::format(" -> BLUFF!  (P{} eats {} cards)", ap, pile_sz);
                 resolved = true;
             }
         }
         if (!resolved)
             apply(state, pass_move{});
 
-        fmt::print("{:>5}  {:>3}  {:<45}  {}\n",
-                   state.turn_number - (state.is_terminal() ? 0 : 1),
-                   to_string(decl),
-                   play_desc,
-                   challenge_desc);
+        std::print("{:>5}  {:>3}  {:<45}  {}\n",
+                   turn, to_string(decl), play_desc, challenge_desc);
     }
 
-    fmt::print("{}\n", std::string(90, '-'));
+    std::print("{}\n", std::string(90, '-'));
     if (state.is_terminal()) {
-        fmt::print("\nP{} wins after {} turns!\n", *state.winner, state.turn_number);
+        std::print("\nP{} wins after {} turns!\n", *state.winner, state.turn_number);
         for (std::size_t i = 0; i < n; ++i)
-            fmt::print("  P{} final hand: {}\n", i, format_hand(state.hands[i]));
-        fmt::print("  Pile:          {}\n\n", format_hand(state.current_pile));
+            std::print("  P{} final hand: {}\n", i, state.hands[i]);
+        std::print("  Pile:          {}\n\n", state.current_pile);
     } else {
-        fmt::print("\nTurn limit ({}) reached — no winner.\n\n", turn_limit);
+        std::print("\nTurn limit ({}) reached -- no winner.\n\n", turn_limit);
     }
 }
 

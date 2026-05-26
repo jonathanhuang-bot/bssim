@@ -4,16 +4,13 @@
 // -----------------------------------------------------------------------------
 // The Strategy abstraction.
 //
-// Two complementary mechanisms, mirroring lecture 13 (concepts for static
-// dispatch) and lecture 15 (std::polymorphic for runtime dispatch):
+// Two complementary mechanisms:
 //
-//   * `Strategy` concept           — what it means to be a strategy, used
-//                                    wherever we know the concrete type at
-//                                    compile time (template functions).
-//   * `strategy_base` + std::polymorphic<strategy_base> — what we put in
-//                                    a tournament's heterogeneous vector,
-//                                    where the engine knows nothing about
-//                                    concrete strategy types.
+//   * `Strategy` concept  — what it means to be a strategy, used wherever
+//                           the concrete type is known at compile time.
+//   * `strategy_base`     — ABC for runtime-polymorphic storage; the
+//                           tournament holds a heterogeneous vector of
+//                           `unique_ptr<strategy_base>`.
 //
 // Information hiding: a strategy receives a `player_view`, never the full
 // `game_state`. The view contains the strategy's own hand and the public
@@ -27,7 +24,6 @@
 
 #include <concepts>
 #include <cstdint>
-#include <memory>      // std::polymorphic (C++26)
 #include <string_view>
 #include <vector>
 
@@ -75,7 +71,7 @@ concept Strategy = requires(T t, player_view const& v, std::mt19937_64& rng) {
     { t.name() }                   -> std::convertible_to<std::string_view>;
 };
 
-// Livesey-style factoring: a player's behavior decomposes into a bluffing
+// A player's behavior decomposes into a bluffing
 // component (what to play) and a calling component (when to challenge).
 // Splitting the concepts lets us assemble a strategy from any pair of
 // components — the cross product the metagame analysis depends on.
@@ -119,11 +115,9 @@ public:
 static_assert(Strategy<strategy_base>);
 
 // Fuse a Bluffer and a Caller into a single strategy_base-derived object.
-// The two halves are owned by value (move-constructible required) so the
-// composite is itself a value type, suitable for std::polymorphic storage.
-//
+// The two halves are owned by value (move-constructible required).
 // reset() is forwarded to whichever halves provide it, detected at compile
-// time via a requires-expression (lecture 13 idiom).
+// time via a requires-expression.
 template <Bluffer B, Caller C>
 class composite_strategy : public strategy_base {
 public:
@@ -164,14 +158,5 @@ private:
 // without spelling out the template parameters.
 template <Bluffer B, Caller C>
 composite_strategy(B, C, std::string) -> composite_strategy<B, C>;
-
-// Heterogeneous-container-friendly value type.
-// std::polymorphic (P3019) provides value-semantics + deep copy; fall back
-// to unique_ptr on toolchains that don't ship it yet (MSVC, older GCC/Clang).
-#ifdef __cpp_lib_polymorphic
-using any_strategy = std::polymorphic<strategy_base>;
-#else
-using any_strategy = std::unique_ptr<strategy_base>;
-#endif
 
 } // namespace bs
